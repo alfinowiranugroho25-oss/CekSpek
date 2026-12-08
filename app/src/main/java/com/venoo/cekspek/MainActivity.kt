@@ -1,0 +1,187 @@
+package com.venoo.cekspek
+
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import android.graphics.*
+import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.nfc.NfcAdapter
+import android.opengl.*
+import android.os.*
+import android.util.DisplayMetrics
+import android.view.*
+import android.widget.*
+import kotlin.math.sqrt
+
+class MainActivity : Activity() {
+    private lateinit var prefs: SharedPreferences
+    private val lang get() = prefs.getString("lang", "en_us")!!
+    private val dark get() = prefs.getBoolean("dark", false)
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private val K = "app|device|cpu|gpu|ram|storage|screen|sensor|android|battery|info|settings|credits|version|appname|madeby|language|theme|light|dark|close|cores|freq|total|free|type|res|size|hz|gyro|hw|sw|none|nfc|on|off|fp|yes|no|level|temp|volt|current|cap|tech|health|status|chg|dis|patch|brand".split("|")
+    private val EN = "Spec Check|Device|CPU|GPU|RAM|Storage|Display|Sensors & Features|Android|Battery|App info|Settings|Credits|Version|App name|Made by|Language|Theme|Light|Dark|Close|Cores|Max freq|Total|Free|Type|Resolution|Size|Refresh rate|Gyroscope|Hardware|Software (virtual)|None|NFC|On|Off|Fingerprint|Yes|No|Level|Temperature|Voltage|Current|Capacity|Technology|Health|Status|Charging|Discharging|Security patch|Brand"
+    private val L = mapOf(
+        "en_us" to EN.split("|"),
+        "en_uk" to EN.replace("|Theme|", "|Colour theme|").split("|"),
+        "id" to "Cek Spek|Perangkat|CPU|GPU|RAM|Penyimpanan|Layar|Sensor & Fitur|Android|Baterai|Info aplikasi|Pengaturan|Kredit|Versi|Nama aplikasi|Dibuat oleh|Bahasa|Tema|Terang|Gelap|Tutup|Inti|Frek. maks|Total|Sisa|Tipe|Resolusi|Ukuran|Refresh rate|Giroskop|Hardware|Software (virtual)|Tidak ada|NFC|Aktif|Mati|Sidik jari|Ada|Tidak|Level|Suhu|Voltase|Arus|Kapasitas|Teknologi|Kesehatan|Status|Mengisi|Tidak mengisi|Patch keamanan|Merek".split("|"),
+        "jv" to "Cek Spek|Piranti|CPU|GPU|RAM|Panyimpenan|Layar|Sensor lan Fitur|Android|Baterai|Info aplikasi|Setelan|Kredit|Versi|Jeneng aplikasi|Digawe dening|Basa|Tema|Padhang|Peteng|Tutup|Inti|Frek. maks|Total|Turah|Jinis|Resolusi|Ukuran|Refresh rate|Giroskop|Hardware|Software (virtual)|Ora ana|NFC|Urip|Mati|Sidik driji|Ana|Ora|Level|Suhu|Voltase|Arus|Kapasitas|Teknologi|Kesehatan|Status|Ngisi|Ora ngisi|Patch keamanan|Merek".split("|"))
+    private fun t(k: String): String { val i = K.indexOf(k); return (L[lang] ?: L["en_us"]!!).getOrNull(i) ?: L["en_us"]!![i] }
+
+    private val bgTop get() = if (dark) 0xFF4A4D50.toInt() else 0xFFFFFFFF.toInt()
+    private val bgBot get() = if (dark) 0xFF1A1B1D.toInt() else 0xFFEEF1EF.toInt()
+    private val cardC get() = if (dark) 0xFF35383B.toInt() else 0xFFFFFFFF.toInt()
+    private val txt get() = if (dark) 0xFFF0F0F0.toInt() else 0xFF1E2522.toInt()
+    private val g1 = 0xFF8EE0A0.toInt()
+    private val g2 = 0xFF2E9E50.toInt()
+
+    private var battBody: TextView? = null
+    private val h = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable { override fun run() { battBody?.text = batt(); h.postDelayed(this, 2000) } }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        prefs = getSharedPreferences("cfg", MODE_PRIVATE)
+        window.statusBarColor = bgTop; window.navigationBarColor = bgBot
+        if (!dark) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        val root = LinearLayout(this).apply { orientation = 1
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(bgTop, bgBot)) }
+        val head = FrameLayout(this).apply { setPadding(dp(16), dp(18), dp(6), dp(10)) }
+        head.addView(TextView(this).apply { text = t("app"); textSize = 24f; setTextColor(txt); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER },
+            FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        head.addView(TextView(this).apply { text = "☰"; textSize = 24f; setTextColor(if (dark) g1 else g2); setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener { showMenu(it) } }, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
+        root.addView(head)
+        val col = LinearLayout(this).apply { orientation = 1; setPadding(dp(10), 0, dp(10), dp(16)) }
+        root.addView(ScrollView(this).apply { addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+
+        col.addView(card(t("device"), deviceInfo(), true))
+        col.addView(row(card(t("cpu"), cpuInfo()), card(t("gpu"), gpuInfo())))
+        col.addView(row(card(t("ram"), ramInfo()), card(t("storage"), storageInfo())))
+        col.addView(card(t("screen"), screenInfo()))
+        col.addView(card(t("sensor"), sensorInfo()))
+        val bc = card(t("battery"), batt()); battBody = bc.getChildAt(1) as TextView
+        col.addView(row(card(t("android"), androidInfo()), bc, 0.8f, 1.2f))
+    }
+    override fun onResume() { super.onResume(); h.post(tick) }
+    override fun onPause() { super.onPause(); h.removeCallbacks(tick) }
+
+    private fun card(title: String, body: String, hero: Boolean = false) = LinearLayout(this).apply {
+        orientation = 1; setPadding(dp(14), dp(12), dp(14), dp(14)); elevation = dp(2).toFloat()
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (hero) intArrayOf(g1, g2) else intArrayOf(cardC, cardC)).apply {
+            cornerRadius = dp(16).toFloat(); if (!hero) setStroke(dp(1), if (dark) 0x22FFFFFF else 0x14000000) }
+        addView(TextView(context).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (hero) Color.WHITE else if (dark) g1 else g2) })
+        addView(TextView(context).apply { text = body; textSize = if (hero) 15f else 13.5f; setTextColor(if (hero) Color.WHITE else txt); setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.15f) })
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }
+    }
+    private fun row(a: View, b: View, wa: Float = 1f, wb: Float = 1f) = LinearLayout(this).apply {
+        addView(a, LinearLayout.LayoutParams(0, -1, wa).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
+        addView(b, LinearLayout.LayoutParams(0, -1, wb).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) })
+    }
+
+    private fun gb(b: Long) = b / 1073741824.0
+    private fun f1(d: Double) = String.format(java.util.Locale.US, "%.1f", d)
+    private fun readL(p: String) = try { java.io.File(p).readText().trim().toLong() } catch (e: Exception) { 0L }
+
+    private fun deviceInfo() = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}\n${t("brand")}: ${Build.BRAND} • ${Build.DEVICE}\nBuild: ${Build.DISPLAY}"
+
+    private fun cpuInfo(): String {
+        val soc = if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != Build.UNKNOWN) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
+        val n = Runtime.getRuntime().availableProcessors()
+        val mx = (0 until n).maxOfOrNull { readL("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_max_freq") } ?: 0L
+        return "$soc\n${t("cores")}: $n\n${t("freq")}: ${if (mx > 0) f1(mx / 1e6) + " GHz" else "-"}\n${Build.SUPPORTED_ABIS[0]}"
+    }
+
+    private fun gpuInfo(): String = try {
+        val d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); val v = IntArray(2); EGL14.eglInitialize(d, v, 0, v, 1)
+        val cfg = arrayOfNulls<EGLConfig>(1); val n = IntArray(1)
+        EGL14.eglChooseConfig(d, intArrayOf(EGL14.EGL_RENDERABLE_TYPE, 4, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT, EGL14.EGL_NONE), 0, cfg, 0, 1, n, 0)
+        val ctx = EGL14.eglCreateContext(d, cfg[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE), 0)
+        val s = EGL14.eglCreatePbufferSurface(d, cfg[0], intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
+        EGL14.eglMakeCurrent(d, s, s, ctx)
+        val r = "${GLES20.glGetString(GLES20.GL_RENDERER)}\n${GLES20.glGetString(GLES20.GL_VENDOR)}\n${GLES20.glGetString(GLES20.GL_VERSION)}"
+        EGL14.eglMakeCurrent(d, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
+        EGL14.eglDestroySurface(d, s); EGL14.eglDestroyContext(d, ctx); EGL14.eglTerminate(d); r
+    } catch (e: Exception) { "-" }
+
+    private fun ramInfo(): String {
+        val mi = ActivityManager.MemoryInfo(); (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
+        val real = gb(mi.totalMem); val mk = listOf(1, 2, 3, 4, 6, 8, 12, 16, 18, 24, 32).firstOrNull { it >= real } ?: real.toInt()
+        return "$mk GB\n${t("total")}: ${f1(real)} GB\n${t("free")}: ${f1(gb(mi.availMem))} GB"
+    }
+
+    private fun storageInfo(): String {
+        val st = StatFs(Environment.getDataDirectory().path); val tot = gb(st.totalBytes)
+        var mk = 8; while (mk < tot) mk *= 2
+        val type = when { java.io.File("/sys/block/sda").exists() -> "UFS"; java.io.File("/sys/block/mmcblk0").exists() -> "eMMC"; else -> "?" }
+        return "$mk GB\n${t("free")}: ${f1(gb(st.availableBytes))} GB\n${t("type")}: $type"
+    }
+
+    @Suppress("DEPRECATION")
+    private fun screenInfo(): String {
+        val d = windowManager.defaultDisplay; val m = DisplayMetrics(); d.getRealMetrics(m)
+        val inch = sqrt(Math.pow(m.widthPixels / m.xdpi.toDouble(), 2.0) + Math.pow(m.heightPixels / m.ydpi.toDouble(), 2.0))
+        val maxHz = d.supportedModes.maxOf { it.refreshRate }
+        return "${t("res")}: ${m.widthPixels} × ${m.heightPixels} • ${m.densityDpi} dpi\n${t("size")}: ±${f1(inch)}\"\n${t("hz")}: ${Math.round(maxHz)} Hz (${Math.round(d.refreshRate)} Hz)"
+    }
+
+    private fun sensorInfo(): String {
+        val g = (getSystemService(SENSOR_SERVICE) as SensorManager).getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+        val gyro = if (g == null) t("none") else {
+            val virt = listOf("virtual", "fusion", "pseudo").any { g.name.lowercase().contains(it) || g.vendor.lowercase().contains(it) }
+            "${if (virt) t("sw") else t("hw")} (${g.name})" }
+        val nfc = NfcAdapter.getDefaultAdapter(this)
+        val nfcS = if (nfc == null) t("none") else "${t("yes")} • ${if (nfc.isEnabled) t("on") else t("off")}"
+        val fp = packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+        return "${t("gyro")}: $gyro\n${t("nfc")}: $nfcS\n${t("fp")}: ${if (fp) t("yes") else t("no")}"
+    }
+
+    private fun androidInfo() = "Android ${Build.VERSION.RELEASE}\nAPI ${Build.VERSION.SDK_INT}\n${t("patch")}: ${Build.VERSION.SECURITY_PATCH}"
+
+    private fun cap() = try {
+        val pp = Class.forName("com.android.internal.os.PowerProfile").getConstructor(Context::class.java).newInstance(this)
+        (pp.javaClass.getMethod("getBatteryCapacity").invoke(pp) as Double).toInt().toString()
+    } catch (e: Exception) { "?" }
+
+    private fun batt(): String {
+        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return "-"
+        val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+        val lvl = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val v = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) / 1000.0
+        val temp = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0
+        val chg = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_CHARGING
+        var ma = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW).toDouble()
+        if (Math.abs(ma) > 20000) ma /= 1000.0
+        ma = Math.abs(ma) * (if (chg) 1 else -1)
+        val w = Math.abs(ma) / 1000.0 * v
+        val hl = when (i.getIntExtra(BatteryManager.EXTRA_HEALTH, 1)) { 2 -> "Good"; 3 -> "Overheat"; 4 -> "Dead"; 5 -> "Over voltage"; 6 -> "Failure"; 7 -> "Cold"; else -> "?" }
+        return "$lvl% • ${if (chg) t("chg") else t("dis")}\n${t("current")}: ${ma.toInt()} mA • ${f1(w)} W\n${t("volt")}: ${String.format(java.util.Locale.US, "%.2f", v)} V\n${t("temp")}: ${f1(temp)} °C\n${t("cap")}: ${cap()} mAh\n${t("tech")}: ${i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)}\n${t("health")}: $hl"
+    }
+
+    private fun ad() = AlertDialog.Builder(this, if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
+    private fun dlg(ti: String, m: String) { ad().setTitle(ti).setMessage(m).setPositiveButton(t("close"), null).show() }
+    private fun showMenu(a: View) {
+        val p = PopupMenu(this, a)
+        p.menu.add(0, 1, 0, t("info")); p.menu.add(0, 2, 0, t("settings")); p.menu.add(0, 3, 0, t("credits"))
+        p.setOnMenuItemClickListener {
+            when (it.itemId) {
+                1 -> dlg(t("info"), "${t("appname")}: ${t("app")}\n${t("version")}: ${packageManager.getPackageInfo(packageName, 0).versionName}")
+                2 -> settings()
+                else -> dlg(t("credits"), "${t("madeby")}: Venoo")
+            }; true }
+        p.show()
+    }
+    private fun settings() {
+        ad().setTitle(t("settings")).setItems(arrayOf(t("language"), t("theme"))) { _, w ->
+            if (w == 0) {
+                val codes = arrayOf("en_us", "en_uk", "id", "jv")
+                ad().setTitle(t("language")).setSingleChoiceItems(arrayOf("English (US)", "English (UK)", "Bahasa Indonesia", "Basa Jawa"), codes.indexOf(lang)) { d, c ->
+                    prefs.edit().putString("lang", codes[c]).apply(); d.dismiss(); recreate() }.show()
+            } else ad().setTitle(t("theme")).setSingleChoiceItems(arrayOf(t("light"), t("dark")), if (dark) 1 else 0) { d, c ->
+                prefs.edit().putBoolean("dark", c == 1).apply(); d.dismiss(); recreate() }.show()
+        }.show()
+    }
+}
