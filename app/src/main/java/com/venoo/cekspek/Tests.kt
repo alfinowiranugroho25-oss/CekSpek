@@ -16,21 +16,21 @@ object Tests {
         val sm = a.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val g = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
         val v = object : View(a), SensorEventListener {
-            var x = 0f; var y = 0f; var vx = 0f; var vy = 0f; var r = FloatArray(3)
+            var bx = 0f; var by = 0f; var vx = 0f; var vy = 0f; var r = FloatArray(3)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
             override fun onSensorChanged(e: SensorEvent) { r = e.values.clone(); vx += e.values[1] * 4; vy += e.values[0] * 4; invalidate() }
             override fun onAccuracyChanged(s: Sensor?, i: Int) {}
             override fun onDraw(c: Canvas) {
                 c.drawColor(BG)
-                if (x == 0f) { x = width / 2f; y = height / 2f }
+                if (bx == 0f) { bx = width / 2f; by = height / 2f }
                 vx *= 0.9f; vy *= 0.9f
-                x = (x + vx).coerceIn(60f, width - 60f); y = (y + vy).coerceIn(60f, height - 60f)
+                bx = (bx + vx).coerceIn(60f, width - 60f); by = (by + vy).coerceIn(60f, height - 60f)
                 p.shader = null; p.color = 0x552E9E50; p.style = Paint.Style.STROKE; p.strokeWidth = 4f
                 c.drawCircle(width / 2f, height / 2f, min(width, height) / 3f, p)
                 c.drawLine(width / 2f, 0f, width / 2f, height.toFloat(), p); c.drawLine(0f, height / 2f, width.toFloat(), height / 2f, p)
                 p.style = Paint.Style.FILL
-                p.shader = RadialGradient(x - 15, y - 15, 70f, 0xFF8EE0A0.toInt(), 0xFF2E9E50.toInt(), Shader.TileMode.CLAMP)
-                c.drawCircle(x, y, 55f, p); p.shader = null
+                p.shader = RadialGradient(bx - 15, by - 15, 70f, 0xFF8EE0A0.toInt(), 0xFF2E9E50.toInt(), Shader.TileMode.CLAMP)
+                c.drawCircle(bx, by, 55f, p); p.shader = null
                 p.color = Color.WHITE; p.textSize = 40f
                 c.drawText(if (g == null) none else "X %.2f   Y %.2f   Z %.2f rad/s".format(r[0], r[1], r[2]), 40f, 90f, p)
             }
