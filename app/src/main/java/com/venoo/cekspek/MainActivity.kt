@@ -21,18 +21,18 @@ class MainActivity : Activity() {
     private val dark get() = prefs.getBoolean("dark", false)
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    private val K = "app|device|cpu|gpu|ram|storage|screen|sensor|android|battery|info|settings|credits|version|appname|madeby|language|theme|light|dark|close|cores|freq|total|free|type|res|size|hz|gyro|hw|sw|none|nfc|on|off|fp|yes|no|level|temp|volt|current|cap|tech|health|status|chg|dis|patch|brand".split("|")
-    private val EN = "Spec Check|Device|CPU|GPU|RAM|Storage|Display|Sensors & Features|Android|Battery|App info|Settings|Credits|Version|App name|Made by|Language|Theme|Light|Dark|Close|Cores|Max freq|Total|Free|Type|Resolution|Size|Refresh rate|Gyroscope|Hardware|Software (virtual)|None|NFC|On|Off|Fingerprint|Yes|No|Level|Temperature|Voltage|Current|Capacity|Technology|Health|Status|Charging|Discharging|Security patch|Brand"
+    private val K = "app|device|cpu|gpu|ram|storage|screen|sensor|android|battery|info|settings|credits|version|appname|madeby|language|theme|light|dark|close|cores|freq|total|free|type|res|size|hz|gyro|hw|sw|none|nfc|on|off|fp|yes|no|level|temp|volt|current|cap|tech|health|status|chg|dis|patch|brand|tests|t_gyro|t_touch|t_lat|t_color|t_spk|t_ear|about".split("|")
+    private val EN = "SpekKu|Device|CPU|GPU|RAM|Storage|Display|Sensors & Features|Android|Battery|App info|Settings|Credits|Version|App name|Made by|Language|Theme|Light|Dark|Close|Cores|Max freq|Total|Free|Type|Resolution|Size|Refresh rate|Gyroscope|Hardware|Software (virtual)|None|NFC|On|Off|Fingerprint|Yes|No|Level|Temperature|Voltage|Current|Capacity|Technology|Health|Status|Charging|Discharging|Security patch|Brand|Function Tests|Gyro test|Touch & dead zone|Touch latency|Color test|Loudspeaker|Earpiece speaker|SpekKu was founded on 8 December 2026 by Venoo to make checking a phone's specifications easy, without digging through the settings one by one."
     private val L = mapOf(
         "en_us" to EN.split("|"),
-        "en_uk" to EN.replace("|Theme|", "|Colour theme|").split("|"),
-        "id" to "Cek Spek|Perangkat|CPU|GPU|RAM|Penyimpanan|Layar|Sensor & Fitur|Android|Baterai|Info aplikasi|Pengaturan|Kredit|Versi|Nama aplikasi|Dibuat oleh|Bahasa|Tema|Terang|Gelap|Tutup|Inti|Frek. maks|Total|Sisa|Tipe|Resolusi|Ukuran|Refresh rate|Giroskop|Hardware|Software (virtual)|Tidak ada|NFC|Aktif|Mati|Sidik jari|Ada|Tidak|Level|Suhu|Voltase|Arus|Kapasitas|Teknologi|Kesehatan|Status|Mengisi|Tidak mengisi|Patch keamanan|Merek".split("|"),
-        "jv" to "Cek Spek|Piranti|CPU|GPU|RAM|Panyimpenan|Layar|Sensor lan Fitur|Android|Baterai|Info aplikasi|Setelan|Kredit|Versi|Jeneng aplikasi|Digawe dening|Basa|Tema|Padhang|Peteng|Tutup|Inti|Frek. maks|Total|Turah|Jinis|Resolusi|Ukuran|Refresh rate|Giroskop|Hardware|Software (virtual)|Ora ana|NFC|Urip|Mati|Sidik driji|Ana|Ora|Level|Suhu|Voltase|Arus|Kapasitas|Teknologi|Kesehatan|Status|Ngisi|Ora ngisi|Patch keamanan|Merek".split("|"))
+        "en_uk" to EN.replace("|Theme|", "|Colour theme|").replace("Color test", "Colour test").split("|"),
+        "id" to "SpekKu|Perangkat|CPU|GPU|RAM|Penyimpanan|Layar|Sensor & Fitur|Android|Baterai|Info aplikasi|Pengaturan|Kredit|Versi|Nama aplikasi|Dibuat oleh|Bahasa|Tema|Terang|Gelap|Tutup|Inti|Frek. maks|Total|Sisa|Tipe|Resolusi|Ukuran|Refresh rate|Giroskop|Hardware|Software (virtual)|Tidak ada|NFC|Aktif|Mati|Sidik jari|Ada|Tidak|Level|Suhu|Voltase|Arus|Kapasitas|Teknologi|Kesehatan|Status|Mengisi|Tidak mengisi|Patch keamanan|Merek|Tes Fungsi|Tes gyro|Sentuh & area mati|Respons sentuh|Tes warna|Speaker luar|Speaker atas (telepon)|SpekKu didirikan pada 8 Desember 2026 oleh Venoo untuk mempermudah pengecekan spesifikasi HP tanpa harus mengecek satu per satu di pengaturan.".split("|"),
+        "jv" to "SpekKu|Piranti|CPU|GPU|RAM|Panyimpenan|Layar|Sensor lan Fitur|Android|Baterai|Info aplikasi|Setelan|Kredit|Versi|Jeneng aplikasi|Digawe dening|Basa|Tema|Padhang|Peteng|Tutup|Inti|Frek. maks|Total|Turah|Jinis|Resolusi|Ukuran|Refresh rate|Giroskop|Hardware|Software (virtual)|Ora ana|NFC|Urip|Mati|Sidik driji|Ana|Ora|Level|Suhu|Voltase|Arus|Kapasitas|Teknologi|Kesehatan|Status|Ngisi|Ora ngisi|Patch keamanan|Merek|Tes Fungsi|Tes gyro|Demek & area mati|Respon demek|Tes werna|Speaker njaba|Speaker ndhuwur (telpon)|SpekKu diadegake tanggal 8 Desember 2026 dening Venoo kanggo nggampangake ngecek spesifikasi HP tanpa kudu ngecek siji-siji ing setelan.".split("|"))
     private fun t(k: String): String { val i = K.indexOf(k); return (L[lang] ?: L["en_us"]!!).getOrNull(i) ?: L["en_us"]!![i] }
 
-    private val bgTop get() = if (dark) 0xFF4A4D50.toInt() else 0xFFFFFFFF.toInt()
-    private val bgBot get() = if (dark) 0xFF1A1B1D.toInt() else 0xFFEEF1EF.toInt()
-    private val cardC get() = if (dark) 0xFF35383B.toInt() else 0xFFFFFFFF.toInt()
+    private val bgTop get() = if (dark) 0xFF1C1C1F.toInt() else 0xFFFFFFFF.toInt()
+    private val bgBot get() = if (dark) 0xFF0F0F11.toInt() else 0xFFEEF1EF.toInt()
+    private val cardC get() = if (dark) 0xFF232326.toInt() else 0xFFFFFFFF.toInt()
     private val txt get() = if (dark) 0xFFF0F0F0.toInt() else 0xFF1E2522.toInt()
     private val g1 = 0xFF8EE0A0.toInt()
     private val g2 = 0xFF2E9E50.toInt()
@@ -59,6 +59,9 @@ class MainActivity : Activity() {
         setContentView(root)
 
         col.addView(card(t("device"), deviceInfo(), true))
+        col.addView(TextView(this).apply { text = "⚡  " + t("tests"); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(14)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(g1, g2)).apply { cornerRadius = dp(28).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), dp(6), dp(4), dp(6)) }; setOnClickListener { testMenu() } })
         col.addView(row(card(t("cpu"), cpuInfo()), card(t("gpu"), gpuInfo())))
         col.addView(row(card(t("ram"), ramInfo()), card(t("storage"), storageInfo())))
         col.addView(card(t("screen"), screenInfo()))
@@ -161,6 +164,11 @@ class MainActivity : Activity() {
         return "$lvl% • ${if (chg) t("chg") else t("dis")}\n${t("current")}: ${ma.toInt()} mA • ${f1(w)} W\n${t("volt")}: ${String.format(java.util.Locale.US, "%.2f", v)} V\n${t("temp")}: ${f1(temp)} °C\n${t("cap")}: ${cap()} mAh\n${t("tech")}: ${i.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY)}\n${t("health")}: $hl"
     }
 
+    private fun testMenu() {
+        ad().setTitle(t("tests")).setItems(arrayOf("🎯  " + t("t_gyro"), "✋  " + t("t_touch"), "⏱  " + t("t_lat"), "🎨  " + t("t_color"), "🔊  " + t("t_spk"), "📞  " + t("t_ear"))) { _, w ->
+            when (w) { 0 -> Tests.gyro(this, t("none")); 1 -> Tests.touch(this); 2 -> Tests.latency(this); 3 -> Tests.color(this); 4 -> Tests.play(this, false); else -> Tests.play(this, true) }
+        }.show()
+    }
     private fun ad() = AlertDialog.Builder(this, if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
     private fun dlg(ti: String, m: String) { ad().setTitle(ti).setMessage(m).setPositiveButton(t("close"), null).show() }
     private fun showMenu(a: View) {
@@ -168,7 +176,7 @@ class MainActivity : Activity() {
         p.menu.add(0, 1, 0, t("info")); p.menu.add(0, 2, 0, t("settings")); p.menu.add(0, 3, 0, t("credits"))
         p.setOnMenuItemClickListener {
             when (it.itemId) {
-                1 -> dlg(t("info"), "${t("appname")}: ${t("app")}\n${t("version")}: ${packageManager.getPackageInfo(packageName, 0).versionName}")
+                1 -> dlg(t("info"), "${t("appname")}: ${t("app")}\n${t("version")}: ${packageManager.getPackageInfo(packageName, 0).versionName}\n\n${t("about")}")
                 2 -> settings()
                 else -> dlg(t("credits"), "${t("madeby")}: Venoo")
             }; true }
