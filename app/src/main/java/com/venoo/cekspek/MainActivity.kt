@@ -39,7 +39,7 @@ class MainActivity : Activity() {
 
     private var battBody: TextView? = null
     private val h = Handler(Looper.getMainLooper())
-    private val tick = object : Runnable { override fun run() { battBody?.text = batt(); h.postDelayed(this, 2000) } }
+    private val tick = object : Runnable { override fun run() { battBody?.text = sp(batt()); h.postDelayed(this, 2000) } }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = 1
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(bgTop, bgBot)) }
         val head = FrameLayout(this).apply { setPadding(dp(16), dp(18), dp(6), dp(10)) }
-        head.addView(TextView(this).apply { text = t("app"); textSize = 24f; setTextColor(txt); typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER },
+        head.addView(TextView(this).apply { text = t("app"); textSize = 27f; setTextColor(if (dark) g1 else g2); typeface = Typeface.create("sans-serif-black", Typeface.NORMAL); letterSpacing = 0.02f; gravity = Gravity.CENTER },
             FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         head.addView(TextView(this).apply { text = "☰"; textSize = 24f; setTextColor(if (dark) g1 else g2); setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener { showMenu(it) } }, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
@@ -58,26 +58,27 @@ class MainActivity : Activity() {
         root.addView(ScrollView(this).apply { addView(col) }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
 
-        col.addView(card(t("device"), deviceInfo(), true))
+        col.addView(card(t("device"), deviceInfo(), true, "📱"))
         col.addView(TextView(this).apply { text = "⚡  " + t("tests"); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
             setPadding(0, dp(14), 0, dp(14)); background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(g1, g2)).apply { cornerRadius = dp(28).toFloat() }
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), dp(6), dp(4), dp(6)) }; setOnClickListener { testMenu() } })
-        col.addView(row(card(t("cpu"), cpuInfo()), card(t("gpu"), gpuInfo())))
-        col.addView(row(card(t("ram"), ramInfo()), card(t("storage"), storageInfo())))
-        col.addView(card(t("screen"), screenInfo()))
-        col.addView(card(t("sensor"), sensorInfo()))
-        val bc = card(t("battery"), batt()); battBody = bc.getChildAt(1) as TextView
-        col.addView(row(card(t("android"), androidInfo()), bc, 0.8f, 1.2f))
+        col.addView(row(card(t("cpu"), cpuInfo(), false, "⚙️", badge(chip[0], chipColor())), gpuCard()))
+        col.addView(row(card(t("ram"), ramInfo(), false, "🧩"), card(t("storage"), storageInfo(), false, "💾")))
+        col.addView(card(t("screen"), screenInfo(), false, "🖥️", PhoneSize(this, inches(), if (dark) g1 else g2, resources.displayMetrics.density)))
+        col.addView(card(t("sensor"), sensorInfo(), false, "📡"))
+        val bc = card(t("battery"), batt(), false, "🔋"); battBody = bc.getChildAt(1) as TextView
+        col.addView(row(card(t("android"), androidInfo(), false, "🤖"), bc, 0.8f, 1.2f))
     }
     override fun onResume() { super.onResume(); h.post(tick) }
     override fun onPause() { super.onPause(); h.removeCallbacks(tick) }
 
-    private fun card(title: String, body: String, hero: Boolean = false) = LinearLayout(this).apply {
+    private fun card(title: String, body: String, hero: Boolean = false, icon: String = "", extra: View? = null) = LinearLayout(this).apply {
         orientation = 1; setPadding(dp(14), dp(12), dp(14), dp(14)); elevation = dp(2).toFloat()
         background = GradientDrawable(GradientDrawable.Orientation.TL_BR, if (hero) intArrayOf(g1, g2) else intArrayOf(cardC, cardC)).apply {
             cornerRadius = dp(16).toFloat(); if (!hero) setStroke(dp(1), if (dark) 0x22FFFFFF else 0x14000000) }
-        addView(TextView(context).apply { text = title; textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (hero) Color.WHITE else if (dark) g1 else g2) })
-        addView(TextView(context).apply { text = body; textSize = if (hero) 15f else 13.5f; setTextColor(if (hero) Color.WHITE else txt); setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.15f) })
+        addView(TextView(context).apply { text = if (icon.isEmpty()) title else "$icon  $title"; textSize = 13f; typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); letterSpacing = 0.04f; setTextColor(if (hero) Color.WHITE else if (dark) g1 else g2) })
+        extra?.let { addView(it) }
+        addView(TextView(context).apply { text = sp(body); textSize = if (hero) 15f else 13.5f; setTextColor(if (hero) Color.WHITE else txt); setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.15f); typeface = Typeface.create(if (hero) "sans-serif-medium" else "sans-serif", Typeface.NORMAL) })
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), dp(5), dp(4), dp(5)) }
     }
     private fun row(a: View, b: View, wa: Float = 1f, wb: Float = 1f) = LinearLayout(this).apply {
@@ -91,12 +92,41 @@ class MainActivity : Activity() {
 
     private fun deviceInfo() = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}\n${t("brand")}: ${Build.BRAND} • ${Build.DEVICE}\nBuild: ${Build.DISPLAY}"
 
+    private fun prop(k: String) = try { Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, k) as String } catch (e: Exception) { "" }
+    private val DB = "mt6739|MT6739|28;mt6761|Helio A22|12;mt6762|Helio P22 / G25|12;mt6765|Helio G35 / P35|12;mt6768|Helio G80 / P65|12;mt6769|Helio G85 / G88|12;mt6771|Helio P60 / P70|12;mt6779|Helio P90|12;mt6781|Helio G96|12;mt6785|Helio G90T / G95|12;mt6789|Helio G99|6;mt6833|Dimensity 700|7;mt6835|Dimensity 6100+|6;mt6853|Dimensity 720|7;mt6855|Dimensity 7020 / 930|6;mt6873|Dimensity 800|7;mt6877|Dimensity 900 / 1080|6;mt6886|Dimensity 7200|4;mt6893|Dimensity 1200|6;mt6895|Dimensity 8100|5;mt6897|Dimensity 8300|4;mt6983|Dimensity 9000|4;mt6985|Dimensity 9200|4;mt6989|Dimensity 9300|4;mt6991|Dimensity 9400|3;sm8750|Snapdragon 8 Elite|3;sm8650|Snapdragon 8 Gen 3|4;sm8550|Snapdragon 8 Gen 2|4;sm8475|Snapdragon 8+ Gen 1|4;sm8450|Snapdragon 8 Gen 1|4;sm8350|Snapdragon 888|5;sm8250|Snapdragon 865|7;sm8150|Snapdragon 855|7;sm7675|Snapdragon 7+ Gen 3|4;sm7550|Snapdragon 7 Gen 3|4;sm7475|Snapdragon 7+ Gen 2|4;sm7450|Snapdragon 7 Gen 1|4;sm7435|Snapdragon 7s Gen 2|4;sm7325|Snapdragon 778G|6;sm7225|Snapdragon 750G|8;sm7150|Snapdragon 730 / 732G|8;sm7125|Snapdragon 720G|8;sm6450|Snapdragon 6 Gen 1|4;sm6375|Snapdragon 695|6;sm6225|Snapdragon 680|6;sm6150|Snapdragon 675|11;sm6125|Snapdragon 665|11;sm6115|Snapdragon 662|11;sm4450|Snapdragon 4 Gen 2|4;sm4375|Snapdragon 4 Gen 1|6;sm4350|Snapdragon 480|8;sdm660|Snapdragon 660|14;sdm636|Snapdragon 636|14;sdm450|Snapdragon 450|14;sdm439|Snapdragon 439|12;msm8953|Snapdragon 625|14;msm8937|Snapdragon 430|28;pineapple|Snapdragon 8 Gen 3|4;kalama|Snapdragon 8 Gen 2|4;taro|Snapdragon 8 Gen 1|4;kona|Snapdragon 865|7;msmnile|Snapdragon 855|7;ums9230|Unisoc T606 / T612 / T616|12;ums9620|Unisoc T760|6;ums512|Unisoc T610 / T618|12;ums312|Unisoc T310|12;sc9863a|Unisoc SC9863A|28;exynos2200|Exynos 2200|4;s5e9925|Exynos 2200|4;exynos1380|Exynos 1380|5;s5e8835|Exynos 1380|5;exynos1330|Exynos 1330|5;s5e8535|Exynos 1330|5;exynos1280|Exynos 1280|5;s5e8825|Exynos 1280|5;exynos9611|Exynos 9611|10;exynos850|Exynos 850|8;zuma|Google Tensor G3|4;gs201|Google Tensor G2|5;gs101|Google Tensor|5".split(";").map { it.split("|") }
+    private val chip: List<String> by lazy {
+        val cands = listOf(if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else "", prop("ro.soc.model"), prop("ro.hardware.chipname"), prop("ro.board.platform"), Build.HARDWARE)
+            .map { it.lowercase().trim() }.filter { it.isNotEmpty() && it != "unknown" }
+        for (c in cands) for (d in DB) if (c.startsWith(d[0])) return@lazy listOf(brandOf(d[0]), d[1], c, d[2])
+        val c0 = cands.firstOrNull() ?: "?"; listOf(brandOf(c0), c0.uppercase(), c0, "?")
+    }
+    private fun brandOf(c: String) = when {
+        c.startsWith("mt") -> "MediaTek"
+        listOf("sm", "sdm", "msm", "qcom", "kalama", "pineapple", "taro", "kona").any { c.startsWith(it) } -> "Qualcomm"
+        c.startsWith("ums") || c.startsWith("sc") -> "Unisoc"
+        c.startsWith("exynos") || c.startsWith("s5e") -> "Samsung"
+        c.startsWith("gs") || c.startsWith("zuma") -> "Google"
+        else -> "CPU" }
+    private fun chipColor() = when (chip[0]) { "MediaTek" -> 0xFFE89B0C; "Qualcomm" -> 0xFFD9232D; "Unisoc" -> 0xFF7B3FE4; "Samsung" -> 0xFF1F5FD6; "Google" -> 0xFF4285F4; else -> 0xFF2E9E50 }.toInt()
     private fun cpuInfo(): String {
-        val soc = if (Build.VERSION.SDK_INT >= 31 && Build.SOC_MODEL != Build.UNKNOWN) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
         val n = Runtime.getRuntime().availableProcessors()
         val mx = (0 until n).maxOfOrNull { readL("/sys/devices/system/cpu/cpu$it/cpufreq/cpuinfo_max_freq") } ?: 0L
-        return "$soc\n${t("cores")}: $n\n${t("freq")}: ${if (mx > 0) f1(mx / 1e6) + " GHz" else "-"}\n${Build.SUPPORTED_ABIS[0]}"
+        return "${chip[1]}\n${chip[2].uppercase()} • ${chip[3]} nm\n${t("cores")}: $n • ${if (mx > 0) f1(mx / 1e6) + " GHz" else "-"}\n${Build.SUPPORTED_ABIS[0]}"
     }
+    private fun gpuCard(): View {
+        val g = gpuInfo(); val r = g.lowercase()
+        val b = when { "adreno" in r -> "Adreno" to 0xFFD9232D.toInt(); "mali" in r -> "Arm Mali" to 0xFF0091BD.toInt()
+            "powervr" in r -> "PowerVR" to 0xFF6E2C8F.toInt(); "xclipse" in r -> "Xclipse" to 0xFF1F5FD6.toInt(); else -> null }
+        return card(t("gpu"), g, false, "🎮", b?.let { badge(it.first, it.second) })
+    }
+    private fun badge(s: String, c: Int) = TextView(this).apply { text = s; textSize = 11f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
+        setPadding(dp(10), dp(3), dp(10), dp(3)); background = GradientDrawable().apply { setColor(c); cornerRadius = dp(20).toFloat() }
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) } }
+    private fun sp(b: String) = android.text.SpannableString(b).apply { val e = b.indexOf('\n').let { if (it < 0) b.length else it }
+        setSpan(android.text.style.RelativeSizeSpan(1.25f), 0, e, 0); setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, e, 0) }
+    @Suppress("DEPRECATION")
+    private fun inches(): Double { val m = DisplayMetrics(); windowManager.defaultDisplay.getRealMetrics(m)
+        return sqrt(Math.pow(m.widthPixels / m.xdpi.toDouble(), 2.0) + Math.pow(m.heightPixels / m.ydpi.toDouble(), 2.0)) }
 
     private fun gpuInfo(): String = try {
         val d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); val v = IntArray(2); EGL14.eglInitialize(d, v, 0, v, 1)
